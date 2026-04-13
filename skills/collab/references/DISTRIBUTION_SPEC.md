@@ -450,9 +450,8 @@ session.json에 schema 버전 명시:
 ### 9.3 GitHub Releases
 
 각 버전마다 Release 생성:
-- v0.1.0 (Phase 1): GitHub Issue hub만 지원
+- v0.1.0 (Phase 1): Git docs hub + GitHub Issue hub
 - v0.2.0 (Phase 2): Telegram hub 추가
-- v0.3.0 (Phase 3): KakaoWork hub 추가
 
 ---
 
@@ -475,7 +474,6 @@ README에 명시:
 
 - GitHub: `gh` CLI의 기존 인증 사용 (별도 토큰 저장 X)
 - Telegram (Phase 2): 환경변수 `TELEGRAM_BOT_TOKEN` 사용
-- KakaoWork (Phase 3): 환경변수 `KAKAOWORK_WEBHOOK_URL` 사용
 
 session.json에 토큰 절대 저장 안 함.
 

@@ -1,209 +1,163 @@
 ---
 name: collab
-description: 2명 이상의 개발자가 각자의 Claude Code(또는 Gemini)로 하나의 기능을 병렬 분담 개발할 수 있게 해주는 스킬. GitHub Issue를 coordination hub로 사용하여 git pull 없이 진행 상황을 공유하고, contract-first 방식으로 의존성 대기를 최소화한다. 모드 토글 방식으로 collab 종료 시 원래 작업 상태로 매끄럽게 복귀한다.
+description: 여러 명의 개발자가 각자의 Claude Code/Gemini로 같은 프로젝트에서 협업할 때, 작업 진행 상황을 자동으로 공유하고 충돌 가능성을 감지/알림하는 스킬. 사용자는 자연어로 의도를 표현하면 LLM이 알아서 hub(docs 또는 GitHub Issue)를 갱신하고 conflict를 체크한다. 명시적 명령은 /collab, /collab status, /collab end 3개뿐.
 trigger: /collab
 allowed-tools: [Read, Write, Edit, Bash, Glob, Grep]
 ---
 
-# /collab — 다중 개발자 병렬 협업
+# /collab — 협업 충돌 감지 도우미
 
-여러 명의 개발자가 각자의 Claude Code(또는 Gemini)로 **하나의 기능을 병렬 분담 개발**할 수 있게 한다.
+여러 명이 같은 프로젝트에서 각자의 AI로 작업할 때 발생하는 **충돌**을 자동으로 감지/알림한다.
 
-## 핵심 가치
+## 핵심 원칙
 
-1. **Contract First** — 인터페이스를 먼저 합의하고 커밋. 구현은 각자 독립적으로.
-2. **GitHub Issue Hub** — 진행 상황을 git pull 없이 실시간 확인.
-3. **Mode Toggle** — collab 모드 OFF로 전환 (브랜치/파일은 그대로 유지, 자유 작업 가능).
+1. **편함 우선** — 사용자가 외울 명령은 3개뿐
+2. **자연어 트리거** — "X 작업 시작할게" 한 마디면 LLM이 hub 갱신 + conflict 체크
+3. **자동 감지** — Edit/Write 시작 시 LLM이 알아서 영향 파일 추정 + 다른 worker 비교
+4. **충돌만 막기** — 사람을 막지 않음. 위험 알림 + 추천만, 결정은 사람
 
-## Usage
+## 외부 명령 (사용자가 외울 것)
 
 ```
-/collab help                                                              # 도움말
-/collab start --spec <path> --developers <N> [--hub git|github] [--repo <owner/repo>]
-                                                                          # 세션 시작
-/collab join <session_id_or_issue_number> --as <id> [--hub git|github] [--repo <owner/repo>]
-                                                                          # 세션 참여
-/collab status                                                            # 진행 상황 확인
-/collab done <task_id> [--message <commit_msg>]                           # 태스크 완료 보고
-/collab sync                                                              # 상대방 변경사항 가져오기
-/collab end                                                               # collab 모드 해제 (브랜치는 그대로 유지)
+/collab           # 만능 — 컨텍스트 보고 다음 단계 안내
+/collab status    # 누가 뭐 하고 있나
+/collab end       # 협업 모드 해제
 ```
 
-## Hub 종류
+나머지는 **자연어로**:
+- "jay랑 같이 Order 기능 만들거야" → LLM이 plan 시작
+- "이거 작업 시작" → LLM이 work 등록 + conflict 체크
+- "끝났어" → LLM이 finish 처리
 
-| Hub | 의존성 | 동작 환경 | 용도 |
-|-----|--------|-----------|------|
-| `git` (default) | git만 | GitHub/GitLab/Bitbucket/사내 git | 가벼운 시작, 의존성 최소 |
-| `github` | git + gh CLI | GitHub | Issue로 외부 가시성 확보 |
+자세한 자연어 매핑: `references/NL_TRIGGERS.md`
 
-## When to Use
+## 내부 동작
 
-- 2명 이상이 같은 기능을 분담 개발할 때
-- 페어 코딩 없이도 병렬 진행하고 싶을 때
-- 진행 상황을 메신저/회의 없이 비동기로 공유하고 싶을 때
+사용자가 외울 필요 없는 내부 operations:
+
+| op | 트리거 (자연어 / 명시) | 상세 |
+|----|----------------------|------|
+| `plan`     | "같이 만들자" / 첫 시작 | INTERNAL_OPS.md |
+| `join`     | "참여할게 {ID}" | INTERNAL_OPS.md |
+| `work`     | "X 작업 시작" / Edit 첫 호출 자동 | INTERNAL_OPS.md |
+| `finish`   | "끝났어" / commit 후 자동 | INTERNAL_OPS.md |
+| `propose`  | plan 단계 의견 | INTERNAL_OPS.md |
+| `approve`  | plan 동의 | INTERNAL_OPS.md |
+| `check`    | "이거 충돌 없어?" / work 시 자동 | INTERNAL_OPS.md |
+| `sync`     | "최신화" / conflict 후 | INTERNAL_OPS.md |
+
+각 op의 동작은 `references/INTERNAL_OPS.md` 한 파일에 통합. 호출 시 그 파일을 읽고 명세대로 수행.
 
 ## What You Must Do When Invoked
 
-호출될 때 다음 순서를 따른다.
-
-### Step 1 — 인자 파싱
-
-사용자 입력에서 **첫 번째 단어를 subcommand**로 추출한다.
+### Case A — 명시적 명령 (3가지)
 
 ```
-/collab                       → subcommand = "help"
-/collab help                  → subcommand = "help"
-/collab start --spec ...      → subcommand = "start", args = "--spec ..."
-/collab join collab-...       → subcommand = "join", args = "collab-..."
-/collab status                → subcommand = "status"
-/collab done A-2              → subcommand = "done", args = "A-2"
-/collab sync                  → subcommand = "sync"
-/collab end                   → subcommand = "end"
+/collab               → 컨텍스트 분석:
+                          - 활성 세션 없음 → 첫 사용 안내 또는 plan/join 권유
+                          - 활성 세션 있음 → status 출력 + 다음 추천 액션
+/collab status        → INTERNAL_OPS.md의 'status' op 수행
+/collab end           → INTERNAL_OPS.md의 'end' op 수행
 ```
 
-알 수 없는 subcommand면 help를 출력하고 종료.
+### Case B — 자연어 트리거
 
-### Step 2 — 사전 검증
+대화 중 사용자가 협업 관련 의도를 표현하면:
 
-모든 subcommand 공통:
+1. **NL_TRIGGERS.md 참조** → 어떤 internal op으로 매핑되는지 결정
+2. **INTERNAL_OPS.md의 해당 섹션** 읽고 명세대로 수행
+3. **사용자에게 짧게 확인** (Y/n) — 부담 최소화
+
+예시:
+```
+User: "이제 User entity 만들기 시작할게"
+Claude: [내부적으로 'work' op 수행 예정 인지]
+        [hub 자동 등록 + conflict 체크]
+        [결과 보고]
+        "User entity 작업 시작했어요. 충돌 없음.
+         시작할게요. (필요시 /collab status로 확인 가능)"
+```
+
+### Case C — 자동 감지 (사용자 명령 없음)
+
+세션이 활성일 때, LLM이 다음 상황을 자동 감지:
+
+| 트리거 | 자동 동작 |
+|--------|----------|
+| Edit/Write 첫 호출 | 영향 파일 추정 → conflict_check.sh 호출 → 위험하면 알림 |
+| `git commit` 실행 후 | "이거 work 완료한 거 같은데, finish 처리할까요?" |
+| 다른 사람 hub 변경 감지 | 다음 응답에 자연스럽게 알림 ("jay가 OrderService에 …") |
+
+자동 동작은 사용자 부담을 최소화하기 위함. 매번 확인 묻지 말고, 위험할 때만 알림.
+
+## 사전 검증 (모든 op 공통)
 
 ```bash
-# git repo 확인
-git rev-parse --git-dir > /dev/null 2>&1 || {
-    echo "❌ git 저장소가 아닙니다."
-    exit 1
-}
+# git repo
+git rev-parse --git-dir > /dev/null 2>&1 || die "git 저장소 아님"
 
-# 의존성 확인
-for cmd in gh jq python3; do
-    command -v $cmd > /dev/null || {
-        echo "❌ $cmd가 설치되어 있지 않습니다."
-        exit 1
-    }
-done
+# 의존성
+for cmd in jq python3; do command -v $cmd > /dev/null || die "$cmd 필요"; done
+
+# 활성 세션 (op마다 다름)
+[ -f .collab/session.json ] && SESSION_ACTIVE=true || SESSION_ACTIVE=false
 ```
 
-`--hub github`을 지정한 경우에만 gh 인증 확인:
+`--hub github` 사용 시에만 `gh auth status` 추가 검증.
 
-```bash
-if [ "$HUB_TYPE" = "github" ]; then
-    gh auth status > /dev/null 2>&1 || {
-        echo "❌ --hub github 사용 시 gh CLI 인증이 필요합니다. 'gh auth login' 실행하세요."
-        exit 1
-    }
-fi
-```
+## Hub 종류
 
-기본값(`--hub git`)은 gh CLI가 필요 없다.
+| Hub | 의존성 | 추천 |
+|-----|--------|------|
+| `git` (default) | git만 | 일반적인 사내/회사 환경 |
+| `github` | git + gh CLI | OSS, 외부 가시성 필요 |
 
-### Step 3 — 세션 상태 검증
+자세히: `references/SESSION_SCHEMA.md`의 hub 섹션.
 
-```bash
-SESSION_FILE=".collab/session.json"
-SESSION_ACTIVE=false
-[ -f "$SESSION_FILE" ] && SESSION_ACTIVE=true
-```
-
-| Subcommand | 세션 요구사항 |
-|------------|---------------|
-| `help` | 무관 |
-| `start` | 세션이 **없어야** 함 (있으면 에러) |
-| `join`  | 세션이 **없어야** 함 (있으면 에러) |
-| `status` | 세션이 **있어야** 함 |
-| `done`   | 세션이 **있어야** 함 |
-| `sync`   | 세션이 **있어야** 함 |
-| `end`    | 세션이 **있어야** 함 |
-
-조건이 맞지 않으면 명확한 에러 메시지 출력.
-
-### Step 4 — Subcommand 실행
-
-각 subcommand의 상세 동작은 references/ 폴더의 해당 파일에 있다.
-**해당 파일을 Read 한 뒤** 명세대로 수행한다.
-
-| Subcommand | Reference 파일 |
-|------------|----------------|
-| `help`   | (이 SKILL.md의 마지막 섹션) |
-| `start`  | `references/SUBCMD_START.md` |
-| `join`   | `references/SUBCMD_JOIN.md` |
-| `status` | `references/SUBCMD_STATUS.md` |
-| `done`   | `references/SUBCMD_DONE.md` |
-| `sync`   | `references/SUBCMD_SYNC.md` |
-| `end`    | `references/SUBCMD_END.md` |
-
-reference 파일의 의사코드/스크립트는 그대로 따라 실행한다. 자체 판단으로 단계를 건너뛰지 않는다.
-
----
-
-## Architecture (요약)
+## Architecture
 
 ```
-[Spec/기획서]
-      │
-      ▼ /collab start --hub git (기본) 또는 --hub github
-┌─────────────────────────┐         ┌──────────────────────────────┐
-│ contracts 코드           │ ──push──┤ Hub:                          │
-│ WORKPLAN.md             │         │  git → docs/collab/{sid}/STATUS.md │
-│ 태스크 분배              │         │  github → Issue #42              │
-└─────────────────────────┘         └────────────┬─────────────────┘
-      │                                          │
-      ▼ git push base + branches                 │ /collab join {ref}
-   feat/dev-a                                    │ (다른 사람)
-   feat/dev-b  ◄────────────── 다른 사람 ──────┘
-      │
-      ▼ 각자 작업
-   /collab done <id> ──update──► Hub의 체크박스
-   /collab status   ◄──read──── Hub body
-   /collab sync     ──fetch──► 상대방 코드
-      │
-      ▼
-   /collab end ─────► collab 모드 해제 (브랜치 그대로, 자유 작업 가능)
+[사용자가 자연어로 의도 표현]
+         │
+         ▼
+[Claude가 NL_TRIGGERS.md 참조 → op 결정]
+         │
+         ▼
+[INTERNAL_OPS.md 명세대로 op 수행]
+         │
+         ├─ session.json 갱신 (scripts/session.sh)
+         ├─ hub 갱신 (scripts/hub.sh → git/github)
+         └─ conflict 체크 (scripts/conflict_check.sh)
+         │
+         ▼
+[결과를 사용자에게 짧게 보고]
 ```
 
-세부 설계는 `references/DESIGN_SPEC.md` 참조.
-
----
-
-## Session State
-
-```
-{project-root}/
-└── .collab/
-    ├── session.json           # 로컬 전용 (gitignored)
-    ├── WORKPLAN.md            # 공유 (committed)
-    └── DEV-{id}-CONTEXT.md    # 공유 (committed)
-```
-
-`session.json` 스키마는 `references/SESSION_SCHEMA.md` 참조.
-
----
+세부 설계: `references/DESIGN_SPEC.md`
+배포: `references/DISTRIBUTION_SPEC.md`
+충돌 감지: `references/CONFLICT_DETECTION.md`
 
 ## Help Text
 
-`/collab help` 또는 `/collab` (인자 없음)일 때 다음을 출력한다:
+`/collab` (인자 없음) + 세션 없을 때 출력:
 
 ```
-collab — 다중 개발자 병렬 협업 (v0.1.0)
+collab — 협업 충돌 감지 도우미
 
-사용법:
-  /collab start --spec <path> --developers <N> [--hub git|github] [--repo <owner/repo>]
-                    새 collab 세션 시작 (1명이 실행)
+사용자가 외울 명령은 3개:
+  /collab         이 도움말 / 컨텍스트 안내
+  /collab status  누가 뭐 하고 있나
+  /collab end     협업 모드 종료
 
-  /collab join <session_id_or_issue_number> --as <dev_id> [--hub git|github] [--repo <owner/repo>]
-                    기존 세션 참여 (다른 사람이 실행)
+나머지는 자연어로 말하세요:
+  "X와 같이 Y 만들거야"  → 협업 시작 + 분담 초안
+  "참여할게 {세션ID}"     → 기존 세션에 참여
+  "이거 작업 시작"        → 작업 등록 + 충돌 체크
+  "끝났어"                → 작업 완료 처리
 
-  /collab status    진행 상황 확인 (git pull 불필요)
-  /collab done <task_id> [--message <msg>]
-                    태스크 완료 → Issue 자동 갱신
-  /collab sync      상대방 변경사항 가져오기
-  /collab end       collab 모드 해제 (브랜치는 그대로 유지, 자유 작업 가능)
-  /collab help      이 도움말
+세션 시작:
+  방법 1: 자연어로 "X와 같이 Y 만들거야"
+  방법 2: 자연어로 "참여할게 {세션ID}" (다른 사람이 시작한 세션)
 
-핵심 원칙:
-  1. Contract First — 인터페이스를 먼저 합의하고 커밋
-  2. GitHub Issue Hub — git pull 없이 진행 상황 공유
-  3. Mode Toggle — collab 모드 OFF (브랜치는 그대로 유지)
-
-문서:
-  https://github.com/MarrRang/collab-with-ai
+도움말: https://github.com/MarrRang/collab-with-ai
 ```

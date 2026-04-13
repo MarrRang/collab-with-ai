@@ -247,8 +247,13 @@ echo
 echo "${GREEN}${BOLD}🎉 collab-with-ai v$VERSION 설치 완료!${NC}"
 echo
 echo "다음 명령으로 시작하세요:"
-echo "  ${BOLD}/collab help${NC}                          # 도움말"
-echo "  ${BOLD}/collab start --spec ./SPEC.md ...${NC}    # 새 세션 시작"
+echo "  ${BOLD}/collab${NC}            # 컨텍스트 보고 안내"
+echo "  ${BOLD}/collab status${NC}     # 진행 상황"
+echo "  ${BOLD}/collab end${NC}        # 모드 해제"
+echo
+echo "또는 자연어로:"
+echo "  '${BOLD}X와 같이 Y 만들거야${NC}'   → 협업 시작"
+echo "  '${BOLD}참여할게 {ID}${NC}'           → 기존 세션 참여"
 echo
 echo "문서: $REPO_DIR/docs/USAGE.md"
 [ -n "$BACKUP_DIR" ] && echo "백업: $BACKUP_DIR"

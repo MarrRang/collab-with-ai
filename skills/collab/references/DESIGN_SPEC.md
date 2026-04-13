@@ -91,7 +91,7 @@ WORKPLAN.md 등 공유 파일은 git에 남아 히스토리로 보존.
   
   // Hub 정보
   "hub": {
-    "type": "github",                    // "github" | "telegram" | "kakaowork"
+    "type": "git",                       // "git" (default) | "github" | "telegram"(future)
     "github": {
       "repo": "myorg/myrepo",
       "issueNumber": 42
@@ -868,22 +868,6 @@ git stash pop                     # 작업 복원 (있으면)
 - `editMessageText` → 핀 메시지 업데이트 (상태)
 - `sendMessage` (reply) → 이벤트 알림
 
-### 8.2 KakaoWork Hub (Phase 3)
-
-```jsonc
-"hub": {
-  "type": "kakaowork",
-  "kakaowork": {
-    "webhookUrl": "${KAKAOWORK_WEBHOOK_URL}",
-    "channelId": "channel_id"
-  }
-}
-```
-
-**API 호출**: Webhook 기반
-- POST webhook → 메시지 전송 (Block Kit 형식)
-- 상태 조회는 로컬 session.json + hub 마지막 메시지 기반
-
 ---
 
 ## 9. Implementation Priority
@@ -897,4 +881,3 @@ git stash pop                     # 작업 복원 (있으면)
 | 4 | /collab sync | Phase 3 |
 | 5 | /collab end (모드 복귀) | Phase 3 |
 | 6 | Telegram hub | Phase 5 |
-| 7 | KakaoWork hub | Phase 5 |

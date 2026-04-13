@@ -4,283 +4,317 @@
 
 ---
 
-## 시나리오 1: 2명이 주문 기능 분담 (git hub)
+## 시나리오 1: plan 함께 세우기
 
-### 상황
-- wade와 jay가 함께 주문 기능을 만든다.
-- 둘 다 사내 GitLab repo를 사용 (gh CLI 없음)
-- spec은 `docs/order-spec.md`에 작성되어 있음
-
-### Step 1: wade가 세션 시작
-
-```bash
-$ cd ~/projects/myapp
-$ /collab start --spec ./docs/order-spec.md --developers 2
-```
+### Step 1: A가 시작
 
 ```
-Spec   : ./docs/order-spec.md
-Hub    : git (docs/collab/{session_id}/)
-Base   : main
-Devs   : 2명 (A, B)
-You    : Developer A (wade)
+A: "jay랑 같이 Order 기능 만들거야. spec은 docs/order-spec.md야"
 
-이대로 진행하시겠습니까? [Y/n] y
+Claude:
+[spec 읽음]
+[코드베이스 탐색]
+[분담 초안 작성]
 
-[Claude가 spec 분석]
-- 도메인 식별: User, Order
-- 인터페이스 추출:
-  - src/domain/service/UserService.kt
-  - src/domain/service/OrderService.kt
-- 분배 제안:
-  - A: User 도메인 (4 tasks)
-  - B: Order 도메인 (4 tasks)
-- 의존성: B-3 (Order API) → A-2 (UserRepository)
+분담 초안:
+  • A (you): User 도메인 (entity, repository, service)
+  • B (jay): Order 도메인 (entity, repository, service, API)
 
-이대로 진행할까요? [Y/n] y
+공유 인터페이스:
+  • UserService.kt (A 정의 → B 사용)
+  • OrderService.kt (B 정의)
 
-[Git 작업]
-✅ contracts/ 파일 생성
-✅ .collab/WORKPLAN.md 생성
-✅ .collab/DEV-A-CONTEXT.md, DEV-B-CONTEXT.md 생성
-✅ docs/collab/collab-20260413-103045-order/ 생성
-✅ feat/collab-dev-a, feat/collab-dev-b 브랜치 생성
-✅ Push 완료
-
-✅ Collab session created!
-
-Session ID: collab-20260413-103045-order
-Hub       : git (docs/collab/collab-20260413-103045-order/)
-Branch    : feat/collab-dev-a (current)
-
-상대방에게 전달:
-  /collab join collab-20260413-103045-order --as B
+이대로 hub에 게시할까요? [Y/수정/취소]
 ```
 
-### Step 2: jay가 참여
-
-(jay는 자기 PC에서)
-```bash
-$ cd ~/projects/myapp
-$ git pull   # 미리 받아두면 join이 빠름
-
-$ /collab join collab-20260413-103045-order --as B
-```
+A: `Y`
 
 ```
-Session: collab-20260413-103045-order
-Hub    : git (docs/collab/collab-20260413-103045-order/)
-Base   : main
-Spec   : ./docs/order-spec.md
-Your role: Developer B (jay)
-Branch : feat/collab-dev-b
+Claude:
+[hub에 plan 게시 — docs/collab/collab-20260413-order/STATUS.md]
+[브랜치 분기: feat/collab-a-order, feat/collab-b-order]
+[A의 내 브랜치로 checkout]
+[A는 자동 approve]
 
-Your tasks:
-  ⬚ B-1: Order entity 구현
-  ⬚ B-2: OrderRepository 구현
-  ⬚ B-3: Order API endpoint (⚠️ blocked by A-2)
-  ⬚ B-4: Order 단위 테스트
-
-이대로 참여하시겠습니까? [Y/n] y
-
-✅ Joined collab session!
-🔗 Hub: docs/collab/collab-20260413-103045-order/STATUS.md
-🌿 Branch: feat/collab-dev-b (current)
+✅ Plan 게시 완료.
+jay에게 전달: '/collab join collab-20260413-order'
 ```
 
-### Step 3: 양쪽 동시 작업
+### Step 2: B가 join + 의견 제시
 
-**wade 쪽:**
-```bash
-# A-1 작업: User entity
-[Claude로 코드 작성]
+```
+B: "참여할게 collab-20260413-order"
 
-$ /collab done A-1
-✅ A-1 완료!
-  Commit: feat(user): implement User entity (A-1)
-  Push: feat/collab-dev-a → origin
+Claude:
+[hub 읽음]
+[B의 브랜치 checkout]
+[hub에 join 코멘트]
 
-# A-2 작업: UserRepository
-[Claude로 코드 작성]
+세션 참여 완료. plan 검토 중...
 
-$ /collab done A-2
-✅ A-2 완료!
-🔓 다음 태스크가 unblock 되었습니다:
-  - B-3 (Order API endpoint) → jay에게 알림 전송됨
+분담:
+  • A (wade): User 도메인
+  • B (you): Order 도메인 + API
+
+OK? 의견 있으면 자유롭게 말씀하세요.
 ```
 
-**jay 쪽 (동시간):**
-```bash
-$ /collab status
-[A] wade (me)     ⬚⬚⬚⬚ 0/4
-[B] jay           ⬚⬚⬚⬚ 0/4
+B: "OrderService는 wade와 페어로 하면 어때?"
 
-# B-1 작업
-$ /collab done B-1
-...
+```
+Claude:
+[propose: hub에 코멘트]
 
-# B-2 작업
-$ /collab done B-2
-
-# 잠시 후 status 확인
-$ /collab status
-[A] wade        ████░░░░ 2/4   ← wade 쪽 완료된 것 보임
-  ✅ A-1
-  ✅ A-2
-  ⬚  A-3
-  ⬚  A-4
-[B] jay (me)    ██░░░░░░ 2/4
-  ✅ B-1
-  ✅ B-2
-  ⬚  B-3 ⚡ unblocked!
-  ⬚  B-4
-
-💡 B-3 블로킹 해소됨 — /collab sync 추천
-
-# A-2 코드를 가져옴
-$ /collab sync
-🔄 Sync 완료!
-  + 2 commits from base
-⚡ 새로 unblocked: B-3
-
-# B-3 작업 (UserService를 호출하는 코드)
-[Claude로 작성]
-
-$ /collab done B-3
+의견 전달했어요. wade가 응답할 거예요.
 ```
 
-### Step 4: 종료
+### Step 3: A가 응답
 
-**wade가 자기 태스크 다 끝남:**
-```bash
-$ /collab status
-[A] wade (me)  ████████ 4/4    ← 다 완료
-[B] jay        ██████░░ 3/4
+```
+[A의 Claude — 자동으로 hub 변경 감지]
+참고: jay가 plan 수정 의견 보냈어요.
+"OrderService는 페어로 하자"
 
-$ /collab end
-ℹ️ collab 종료 전 확인:
-  • 완료한 태스크: 4/4
+A: "좋아"
 
-종료하시겠습니까? [Y/n] y
+Claude:
+[plan 수정: OrderService를 shared로]
+[hub 갱신]
+
+수정했어요. 양쪽 다 approve 됐으면 자동으로 launch 됩니다.
+```
+
+[B쪽도 자동으로 알림 받고 approve → 자동 launch]
+
+```
+Claude (양쪽):
+🚀 Plan ACTIVE.
+이제 work를 시작할 수 있어요.
+```
+
+---
+
+## 시나리오 2: 자유 작업 (plan 없이)
+
+### A: 가볍게 시작
+
+```
+A: "jay랑 같이 작업할 거 있어. plan은 필요 없고 그냥 충돌만 막고 싶어"
+
+Claude:
+"plan 없이 자유 모드로 시작할게요. 분담 X, conflict 감지만.
+
+세션 ID: collab-20260413-free
+jay에게: '/collab join collab-20260413-free'"
+```
+
+### 작업 중
+
+```
+A: "User 검색 API 추가할게"
+
+Claude:
+[work 자동 등록]
+[hub 조회 → 다른 worker 없음]
+"등록했어요. 충돌 없음. 시작하세요."
+
+[A는 코드 작성]
+
+A: "끝났어, 커밋했어"
+
+Claude:
+[hub에 finish 표시]
+"✅ User 검색 API 완료 표시했어요."
+```
+
+### B가 같은 시간에
+
+```
+B: "Order 결제 로직 만들거야"
+
+Claude:
+[work 자동 등록]
+[hub 조회: A가 User 검색 API 작업 중 — 다른 영역, 안전]
+"등록했어요. wade와 다른 영역이라 충돌 없음."
+```
+
+---
+
+## 시나리오 3: Conflict 감지 + 페어 합의
+
+### A는 User 검색 작업 중
+
+```
+A: /collab status
+
+Claude:
+Active Workers:
+  • A (you): "User 검색 API 추가" (10분 전)
+    Files: src/api/UserController.kt, src/service/UserService.kt
+  • B (jay): "Order 환불" (5분 전)
+    Files: src/service/OrderService.kt
+
+Active Conflicts: 0
+```
+
+### B가 OrderService에 환불 추가하다 충돌 감지
+
+```
+B: "이제 환불 메서드 추가할게. UserService.refund_count도 증가시켜야 해"
+
+Claude:
+[영향 파일 추정: OrderService.kt + UserService.kt]
+[hub 조회: A가 UserService 작업 중!]
+
+⚠️ 🔴 HIGH 충돌:
+  파일: src/service/UserService.kt
+  당신: "환불 시 refund_count 증가"
+  wade: "User 검색 API" (사용 예정: searchByEmail)
+
+같은 파일, 다른 메서드 추가지만 wade가 인터페이스 변경할 수도 있어요.
+
+옵션:
+  1. wade에게 페어 요청
+  2. wade 끝날 때까지 대기 (예상 30분)
+  3. 변경 분리 (UserService 변경 부분만 별도 PR)
+  4. 그냥 진행 (rebase로 해결)
+
+추천: 1번
+```
+
+B: "1"
+
+```
+Claude:
+[hub에 페어 요청 코멘트]
+
+wade에게 알림 갔어요.
+"환불 로직 때문에 UserService 같이 작업하자" 메시지로.
+
+응답 기다리는 동안 OrderService 부분만 먼저 진행하시겠어요?
+```
+
+### A쪽 자동 알림
+
+```
+[A의 Claude — 다음 응답에 자동 포함]
+
+⚡ jay가 페어 요청 보냈어요:
+"환불 로직에서 UserService.refund_count 사용 필요. 같이 작업할 수 있어?"
+
+A: "좋아, 5분만 기다려달라고 해줘"
+
+Claude:
+[hub 코멘트로 응답]
+"전달했어요."
+```
+
+### 양쪽 합의 후 진행
+
+```
+A: "User 검색 끝났어"
+
+Claude:
+[finish 처리]
+"완료. jay에게 알림 갔어요."
+
+[B의 Claude — 자동 알림]
+✅ wade가 User 검색 API 완료. UserService에 searchByEmail 추가됨.
+이제 환불 로직 진행 가능. /collab sync로 코드 가져올까요?
+
+B: "응"
+
+Claude:
+[git fetch + rebase]
+[hub에서 wade의 변경 반영]
+"동기화 완료. 환불 로직 진행하세요."
+```
+
+---
+
+## 시나리오 4: GitHub Issue hub로 외부 가시성
+
+오픈소스 프로젝트:
+
+```
+A: "jay랑 같이 Auth 모듈 리팩토링할거야. GitHub Issue에 게시해서 다른 사람도 볼 수 있게"
+
+Claude:
+[--hub github --repo myorg/awesome 추정]
+"GitHub Issue로 진행할게요. repo는 myorg/awesome 맞나요? [Y/n]"
+
+A: Y
+
+Claude:
+[gh issue create]
+[plan 게시]
+
+✅ Issue #42 생성됨.
+https://github.com/myorg/awesome/issues/42
+
+jay에게: '/collab join 42'
+```
+
+이후는 시나리오 1과 동일하지만 모든 hub 작업이 GitHub Issue 본문/코멘트로 진행.
+
+---
+
+## 시나리오 5: 잠시 다른 작업으로 이동
+
+collab 중에 hotfix:
+
+```
+A: "잠깐 hotfix 해야 해. collab은 어떻게 하지?"
+
+Claude:
+"옵션:
+  1. /collab end (모드 해제, 브랜치 유지) — 나중에 다시 join
+  2. 그대로 두고 git stash로 임시 보관
+
+추천: 2번. collab 모드 유지하면 hotfix 끝나고 자연스럽게 복귀."
+
+A: "응"
+
+Claude:
+[git stash + 다른 브랜치로 안내]
+"git stash 했어요. 'git checkout main'으로 hotfix 시작하세요.
+collab 세션은 그대로 유지됩니다."
+
+[hotfix 후]
+A: "다시 collab 작업으로 돌아갈게"
+
+Claude:
+[git checkout feat/collab-... + git stash pop]
+"복귀 완료. 진행 중이던 작업: User entity 추가
+계속하시겠어요?"
+```
+
+---
+
+## 시나리오 6: 종료
+
+```
+A: "내 작업 다 끝났어"
+
+Claude:
+[현재 작업 finish 자동 처리]
+[hub 갱신]
+
+"완료한 작업: User entity, UserRepository, UserService
+모두 commit + push 완료.
+
+이제 collab 모드를 종료할까요? [Y/계속/일부 작업 더]"
+
+A: "Y"
+
+Claude:
+[session.json 삭제]
 
 ✅ collab 모드 해제 완료.
+브랜치 feat/collab-a-order는 그대로 유지됩니다.
 
-이제 자유롭게 작업할 수 있습니다:
-  • 현재 브랜치: feat/collab-dev-a (그대로 유지됨)
-  • contracts 파일 수정 가능
-  • 상대방 영역도 자유롭게 수정 가능
-
-다음에 할 수 있는 것:
+다음:
   • PR 생성: gh pr create
-  • git checkout main → 다른 브랜치로 이동
-```
-
-이제 wade는 PR 만들거나 다른 작업 가능. jay는 아직 collab 모드에서 B-4 작업 중.
-
----
-
-## 시나리오 2: GitHub Issue로 외부 가시성 확보
-
-### 상황
-- 오픈소스 프로젝트
-- 진행 상황을 외부에서 볼 수 있어야 함
-- gh CLI 인증되어 있음
-
-### 시작
-
-```bash
-$ /collab start --spec ./SPEC.md --developers 2 --hub github --repo myorg/awesome-project
-```
-
-이후 GitHub Issue가 생성되어:
-- 리포지토리 Issues 탭에서 모두가 진행 상황 볼 수 있음
-- 외부 contributor도 댓글 가능
-- 검색 가능
-- 다른 PR/Issue와 링크 가능
-
-조인 명령은 Issue 번호로:
-```bash
-$ /collab join 42 --hub github --repo myorg/awesome-project --as B
-```
-
----
-
-## 시나리오 3: 잠시 다른 작업으로 이동
-
-collab 중에 갑자기 hotfix 처리해야 한다면:
-
-```bash
-# 1. 현재 상태 commit (아직 done 못 누를 정도면 WIP 커밋)
-$ git add -A && git commit -m "WIP: A-3 in progress"
-$ git push
-
-# 2. collab end 대신 그냥 다른 브랜치로
-$ git stash       # 또는 그대로 두고
-$ git checkout main
-$ git checkout -b hotfix/...
-
-# ... hotfix 작업 ...
-$ git checkout feat/collab-dev-a
-$ git stash pop   # 필요시
-
-# 3. collab 컨텍스트 다시 인지 (hook이 자동으로 알림)
-# 자동으로 [COLLAB MODE ACTIVE] 알림이 다음 세션 시작 시 표시됨
-```
-
-세션은 그대로 유지되고, hook이 알아서 collab 모드를 인지한다.
-
----
-
-## 시나리오 4: 한쪽만 먼저 끝났을 때
-
-A는 모든 태스크 완료, B는 아직 진행 중:
-
-```bash
-# A 쪽
-$ /collab end
-[종료 — feat/collab-dev-a 브랜치 그대로 유지]
-
-# A는 PR 생성하고 머지하거나 다른 일 함
-$ gh pr create --base main --head feat/collab-dev-a
-
-# B 쪽 (계속 작업)
-$ /collab status
-[A] wade        ████████ 4/4 (completed, exited)
-[B] jay (me)    ██████░░ 3/4
-
-# B가 A 작업을 자기 브랜치에 통합하고 싶으면
-$ /collab sync   # base + A 변경사항 통합
-
-# B도 끝나면
-$ /collab done B-4
-$ /collab end
-```
-
----
-
-## 시나리오 5: contract 변경이 필요할 때
-
-작업 중 contract를 바꿔야 하면:
-
-```bash
-# 1. hub에 합의 요청
-$ /collab status  # 현재 상태 확인
-
-# 직접 hub 코멘트 작성 (현재는 수동, Phase 2에서 자동화 예정)
-# git hub: docs/collab/{sid}/EVENTS.md에 추가 + commit + push
-# github hub: gh issue comment
-
-# 2. 양쪽 합의 후 base에서 변경
-$ git checkout main
-$ git pull
-# contract 파일 수정
-$ git add src/domain/service/UserService.kt
-$ git commit -m "collab: update UserService contract — add findByEmail"
-$ git push
-
-# 3. 양쪽 모두 자기 브랜치에서
-$ /collab sync
-⚠️ Contract 파일이 base에서 변경되었습니다:
-[diff 표시]
-계속하시겠습니까? [y/N] y
+  • git checkout main → 다른 작업
+  • 다시 참여: '참여할게 collab-20260413-order'
 ```

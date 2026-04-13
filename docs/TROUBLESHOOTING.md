@@ -4,7 +4,7 @@
 
 ---
 
-## 설치 관련
+## 설치
 
 ### `❌ jq 미설치` / `❌ gh CLI 미설치`
 
@@ -23,233 +23,198 @@ sudo apt install jq
 
 ```bash
 gh auth login
-# → GitHub.com 선택
-# → HTTPS 또는 SSH
-# → 브라우저로 인증
 ```
 
-### `settings.json hook 등록 안 됨`
+### settings.json hook 등록 안 됨
 
-수동 등록:
+```bash
+./install.sh --force      # 재설치
+```
+
+또는 수동:
 ```bash
 jq '.hooks.SessionStart += [{"hooks":[{"type":"command","command":"~/.claude/hooks/collab/detect_session.sh","timeout":5}]}]' ~/.claude/settings.json > /tmp/s.json
 mv /tmp/s.json ~/.claude/settings.json
 ```
 
-또는 재설치: `./install.sh --force`
-
-### 이미 다른 collab이 설치됨 (충돌)
-
-```bash
-./uninstall.sh        # 기존 제거 (백업됨)
-./install.sh          # 새로 설치
-./uninstall.sh --restore  # 백업 복원이 필요하면
-```
-
 ---
 
-## 세션 시작/참여 관련
+## 세션
 
-### `❌ 이미 활성 세션이 있습니다`
+### "이미 활성 세션이 있습니다"
 
 ```bash
-# 기존 세션 정리
-/collab end
-
-# 또는 강제 정리 (위험: 변경사항 유실 가능)
+/collab end           # 정상 종료
+# 또는 강제
 rm .collab/session.json
 ```
 
-### `❌ 세션을 찾을 수 없습니다 (git hub)`
+### "세션을 찾을 수 없습니다 (git hub)"
 
-session_id가 정확한지, base 브랜치를 받았는지 확인:
 ```bash
 git fetch
 git checkout main && git pull
-ls docs/collab/   # session 디렉토리 있는지 확인
+ls docs/collab/      # 세션 디렉토리 확인
 ```
 
-### `❌ Issue를 찾을 수 없습니다 (github hub)`
+### "Issue를 찾을 수 없습니다 (github hub)"
 
-- repo 권한 확인: `gh repo view <owner/repo>`
-- 이슈 번호 정확한지 확인
-- private repo면 `gh auth refresh -h github.com -s repo` 시도
-
-### `Developer X는 이미 누군가 맡고 있습니다`
-
-이미 다른 사람이 해당 ID로 join함. 다른 ID(C, D 등) 사용:
 ```bash
-/collab join <ref> --as C
+gh repo view <owner/repo>     # 권한 확인
+gh auth status                 # 인증 상태
+```
+
+### "이미 누군가 ID를 사용 중"
+
+```
+"참여할게 {ID} as C"   # 다른 ID 명시
 ```
 
 ---
 
-## 작업 중 문제
+## 작업 중
 
-### git push 실패 (rejected — non-fast-forward)
+### LLM이 자연어를 잘못 매핑
 
-상대방이 base에 무언가 push했을 가능성:
-```bash
-/collab sync           # base 변경사항 통합
-# 충돌 해결
-git push
+```
+A: "User 작업 끝났어"
+Claude: [finish인지 보고 인지 모호 → 사용자 확인]
 ```
 
-### contract 파일이 자꾸 충돌함
+확인 단계가 매번 나오면 NL_TRIGGERS.md의 매핑 표 참고하여 더 명확하게 표현.
 
-contract는 단독 수정 금지가 원칙. 누군가 무단 수정한 경우:
+### 자동 work 등록이 안 됨
+
+LLM이 Edit/Write를 호출하기 전에 conflict 체크를 안 했다면 수동으로:
+
+```
+"이거 충돌 안 나?"     # check op
+"X 작업 시작"          # work op
+```
+
+### conflict_check.sh 결과가 이상함
+
+```bash
+# session.json의 others_activity가 비어있나?
+cat .collab/session.json | jq '.others_activity'
+
+# 비어있으면 sync 필요
+"최신화"   # 또는 /collab status로 hub 갱신
+```
+
+### git push 실패 (rejected)
+
+상대방이 base에 push했을 가능성:
+```
+"최신화"   # sync op
+# 충돌 해결 후 다시 시도
+```
+
+### contract 파일이 자꾸 충돌
+
+contract는 단독 수정 금지 원칙. 누군가 무단 수정 시:
 ```bash
 # base 브랜치의 contract로 강제 복원
-git checkout main -- src/domain/service/UserService.kt
+git checkout main -- src/.../UserService.kt
 git commit -m "collab: revert unauthorized contract change"
 ```
 
-### `❌ Rebase 충돌 발생`
-
-```bash
-# 1. 충돌 파일 확인
-git status
-
-# 2. 수동 해결 (편집기로)
-vim <conflicted_file>
-
-# 3. 표시
-git add <file>
-
-# 4. 계속
-git rebase --continue
-
-# 또는 포기하고 merge 방식 시도
-git rebase --abort
-/collab sync --merge
-```
-
-### Hub 갱신 실패 (githubub)
-
-network 문제 또는 rate limit:
-```bash
-# 잠시 후 다시
-/collab status         # 현재 상태 확인
-/collab done <id>      # 다시 시도
-
-# 또는 수동으로 Issue 갱신
-gh issue view 42 --repo ... --json body -q .body > /tmp/body.md
-# 편집 후
-gh issue edit 42 --repo ... --body-file /tmp/body.md
-```
-
-### Hub 갱신 실패 (git hub)
-
-```bash
-# git push가 안 되면
-git pull --rebase
-# 충돌 해결 후
-git push
-```
-
 ---
 
-## 모드 전환 문제
+## 종료/모드 전환
 
 ### `/collab end` 후에도 collab 모드 알림이 뜸
 
-hook이 상위 디렉토리의 다른 .collab을 발견했을 가능성:
-```bash
-# 상위 디렉토리에 .collab/이 있는지 확인
-find . .. ../.. -maxdepth 2 -name ".collab" -type d 2>/dev/null
+상위 디렉토리에 다른 .collab이 있을 수 있음:
 
-# 잘못된 위치의 .collab 정리
+```bash
+find . .. ../.. -maxdepth 2 -name ".collab" -type d 2>/dev/null
 rm -rf <wrong_path>/.collab
 ```
 
 ### `git stash pop` 실패
 
 ```bash
-# stash 목록 확인
 git stash list
-
-# 충돌 발생 시
-git stash show -p stash@{N}   # 내용 확인
-git stash drop stash@{N}      # 버리기
-# 또는 충돌 해결 후 git stash pop
+git stash show -p stash@{N}    # 내용 확인
+# 충돌 해결 후 git stash pop
 ```
 
 ### 시작 시 stash한 변경사항 어디 있나요?
 
 ```bash
-git stash list   # 모든 stash 목록
-# "collab: auto-stash before start" 같은 메시지 찾기
-git stash show -p stash@{N}   # 내용 보기
-git stash pop stash@{N}        # 적용
+git stash list   # "collab: auto-stash before start" 찾기
+git stash pop stash@{N}
 ```
 
 ---
 
-## 성능
+## Hub
 
-### git hub가 너무 많은 commit을 만든다
+### git hub: commit이 너무 많이 쌓임
 
-`/collab done` 한 번에 보통 2-3개 commit이 추가됨 (check-task, edit-body, comment).
+`/collab work` `/collab finish`마다 hub 갱신 commit 발생. 해결:
 
-해결 방안:
-1. `--hub github`로 변경 (commit 0개)
-2. 수동으로 squash:
+1. `--hub github`로 변경 (commit 0)
+2. 수동 squash:
    ```bash
    git rebase -i HEAD~10
    # collab 관련 commit들을 squash
    ```
-3. 추후 atomic commit 옵션 (Phase 2 예정)
+3. `COLLAB_GIT_AUTOPUSH=0`로 push 지연
 
-### `/collab status`가 느리다
+### git hub: status가 느림
 
-git hub의 경우 매번 git pull 함. 끄려면:
+매번 git pull 함:
 ```bash
 COLLAB_GIT_AUTOPULL=0 /collab status
+```
+
+### github hub: rate limit
+
+GitHub API 호출 제한. 잠시 대기 또는 토큰 갱신:
+```bash
+gh auth refresh
 ```
 
 ---
 
 ## 진단
 
-문제가 생기면 먼저 진단 스크립트 실행:
-
 ```bash
 ~/PycharmProjects/collab-with-ai/doctor.sh
-# 또는 설치한 위치에서
 ```
 
-출력 항목:
+확인 항목:
 - 의존성 (bash, git, gh, jq, python3)
 - gh 인증 상태
-- 설치 상태 (SKILL.md, hook, 권한)
-- Hook 등록 여부
-- 활성 세션 정보
+- 설치 상태
+- Hook 등록
+- 활성 세션
 - 백업 목록
 
 ---
 
 ## 비상 복구
 
-세션이 완전히 망가진 경우:
+세션이 망가진 경우:
 
 ```bash
-# 1. 강제 모드 종료
+# 1. 강제 종료
 rm .collab/session.json
 
 # 2. 변경사항 확인
 git status
 git stash list
 
-# 3. 필요한 데이터 백업
-cp -r .collab /tmp/collab-backup
+# 3. 백업
+cp -r .collab /tmp/collab-backup-$(date +%s)
 
-# 4. 정리
-git stash pop  # stash 복원이 필요하면
+# 4. stash 복원
+git stash pop
 
-# 5. 새로 시작 (필요시)
-/collab start ... 
-# 또는 기존 세션 다시 join
-/collab join <ref> --as <id>
+# 5. 다시 join (필요시)
+"참여할게 <session_id>"
 ```
 
 ---
@@ -259,7 +224,7 @@ git stash pop  # stash 복원이 필요하면
 GitHub Issues로 보고:
 https://github.com/MarrRang/collab-with-ai/issues
 
-다음 정보를 함께:
+함께 첨부:
 - `./doctor.sh` 출력
 - `cat .collab/session.json` (있다면)
 - `git log --oneline -10`

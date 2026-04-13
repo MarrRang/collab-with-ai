@@ -101,7 +101,7 @@ BACKUP_ROOT="$TARGET/.collab-backup"
 if [ -d "$BACKUP_ROOT" ]; then
     COUNT=$(ls -1 "$BACKUP_ROOT" 2>/dev/null | wc -l | tr -d ' ')
     LATEST=$(ls -1 "$BACKUP_ROOT" 2>/dev/null | sort -r | head -1)
-    ok "$COUNT개 백업 (최신: $LATEST)"
+    ok "${COUNT}개 백업 (최신: $LATEST)"
 else
     warn "백업 없음 (정상 — 아직 업그레이드된 적 없음)"
 fi

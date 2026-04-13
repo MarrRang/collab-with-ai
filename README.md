@@ -1,21 +1,20 @@
 # collab-with-ai
 
-> 2명 이상의 개발자가 각자의 Claude Code(또는 Gemini)로 **하나의 기능을 병렬 분담 개발**할 수 있게 해주는 스킬.
+> 여러 명의 개발자가 각자의 Claude Code/Gemini로 같은 프로젝트에서 협업할 때,
+> **작업 진행 상황을 자동으로 공유**하고 **충돌 가능성을 LLM이 감지/알림**하는 스킬.
 
-GitHub Issue를 coordination hub로 사용하여 **git pull 없이 진행 상황을 공유**하고,
-**Contract First** 방식으로 의존성 대기를 최소화합니다.
-collab 종료 시 git stash처럼 **원래 작업 상태로 매끄럽게 복귀**합니다.
+사용자는 자연어로 의도를 표현하면 LLM이 알아서 처리. **외울 명령은 3개뿐.**
 
 ---
 
 ## ✨ 핵심 가치
 
-| 기존 협업의 문제 | collab-with-ai의 해결 |
-|------------------|---------------------|
-| 각 AI 인스턴스가 컨텍스트 격리됨 | GitHub Issue를 공유 대시보드로 사용 |
-| 의존성 있는 태스크 대기 | 인터페이스를 먼저 합의/커밋 (Contract First) |
-| 상대 진행 확인하려면 git pull | Issue 본문 읽기로 끝 |
-| collab 종료 시 원복 번거로움 | mode toggle — 한 명령으로 복귀 |
+| 기존 협업의 문제 | 해결 |
+|------------------|------|
+| 각 AI 인스턴스가 컨텍스트 격리 | hub(docs 또는 GitHub Issue)로 자동 공유 |
+| 같은 파일 동시 수정 conflict | 작업 시작 시 LLM이 자동 감지 + 알림 |
+| 분담 합의 무거움 | plan 단계는 선택. 자유 작업 모드도 지원 |
+| 명령어 외우기 부담 | 3개만. 나머지는 자연어 |
 
 ---
 
@@ -34,70 +33,100 @@ less install.sh    # 내용 검토
 ./install.sh
 ```
 
-### 사용 (개발자 A — 세션 시작)
+### 사용법
 
-```bash
-cd ~/myproject
+**외울 명령은 3개뿐:**
 
-# 기본: git docs hub (가장 가벼움, gh CLI 불필요)
-/collab start --spec ./docs/feature-spec.md --developers 2
-
-# 또는: GitHub Issue hub
-/collab start --spec ./docs/feature-spec.md --developers 2 --hub github --repo myorg/myrepo
+```
+/collab           # 만능 — 컨텍스트 보고 다음 단계 안내
+/collab status    # 누가 뭐 하고 있나
+/collab end       # 협업 모드 해제
 ```
 
-→ contracts 코드 자동 생성 + Hub(STATUS.md 또는 Issue) 생성 + `feat/collab-dev-a` 브랜치 분기
+**나머지는 자연어로:**
 
-### 사용 (개발자 B — 참여)
-
-```bash
-cd ~/myproject
-
-# git hub의 경우 — session_id로 참여
-/collab join collab-20260413-103045-order --as B
-
-# GitHub Issue hub의 경우 — 이슈 번호로 참여
-/collab join 42 --hub github --repo myorg/myrepo --as B
 ```
-
-→ Hub 읽고 `feat/collab-dev-b` 브랜치 자동 세팅
-
-### 작업 중
-
-```bash
-/collab status        # 진행 확인 (git pull 불필요)
-/collab done A-2      # 태스크 완료 → Issue 자동 갱신
-/collab sync          # 상대 코드 가져오기
+"jay랑 같이 Order 기능 만들거야"   → LLM이 plan 시작 + hub 게시
+"이제 User entity 작업할게"         → LLM이 work 등록 + 충돌 체크
+"끝났어"                            → LLM이 finish 처리
+"다른 사람 뭐 하고 있어?"           → LLM이 status 확인
 ```
-
-### 종료
-
-```bash
-/collab end           # collab 모드 해제 (브랜치는 그대로 유지)
-```
-
-종료 후에도 작업 브랜치는 남아있습니다. 평소처럼 자유롭게 작업하고, PR 생성/머지는 별도로 진행합니다.
 
 ---
 
-## 📋 명령어
+## 📖 사용 시나리오
 
-| 명령 | 설명 |
-|------|------|
-| `/collab help` | 도움말 |
-| `/collab start --spec <path> --developers <N> [--hub git\|github] [--repo <owner/repo>]` | 새 세션 시작 |
-| `/collab join <session_id_or_issue> --as <id> [--hub git\|github] [--repo <owner/repo>]` | 기존 세션 참여 |
-| `/collab status` | 진행 상황 |
-| `/collab done <task_id>` | 태스크 완료 보고 |
-| `/collab sync` | 상대방 변경사항 가져오기 |
-| `/collab end` | collab 모드 해제 (브랜치 그대로 유지) |
+### 1. 협업 시작 (개발자 A)
 
-## 🪐 Hub 종류
+```
+A: "jay랑 같이 Order 기능 만들거야. spec은 docs/order-spec.md야"
 
-| Hub | 의존성 | 동작 환경 | 추천 상황 |
-|-----|--------|-----------|----------|
-| **git** (default) | git만 | GitHub/GitLab/Bitbucket/사내 git | 의존성 최소, 가벼운 시작 |
-| **github** | git + gh CLI | GitHub | Issue로 외부 가시성 확보 |
+Claude: 
+[spec 분석 + 분담 초안 작성]
+"분담 초안:
+  • A (you): User 도메인
+  • B (jay): Order 도메인
+이대로 hub에 게시할까요? [Y/수정/취소]"
+
+A: Y
+
+Claude:
+"plan을 hub에 게시했습니다.
+jay에게 전달: '/collab join collab-20260413-order'"
+```
+
+### 2. 다른 사람 참여 (개발자 B)
+
+```
+B: "참여할게 collab-20260413-order"
+
+Claude:
+[hub 읽음, plan 검토 모드 진입]
+"plan 확인했습니다. 동의하시면 'OK', 의견 있으면 자유롭게 말씀하세요"
+
+B: "OrderService는 페어로 하자고 제안할래"
+
+Claude:
+[hub에 propose 코멘트 게시]
+"의견 전달했어요. wade가 보고 응답할 거예요."
+```
+
+### 3. 작업 중 자동 충돌 감지
+
+```
+B: "이제 OrderService에 환불 메서드 추가할게"
+
+Claude:
+[영향 파일: OrderService.kt + UserService.kt 추정]
+[hub 조회: wade가 UserService 작업 중!]
+"⚠️ 충돌 위험 감지:
+   wade가 'User 검색 API' 작업 중인데, 환불 로직도 UserService 쓸 거 같아요.
+   
+   옵션:
+   1. wade에게 페어 요청
+   2. wade 끝날 때까지 대기
+   3. 그냥 진행 (rebase로 해결)
+   
+   추천: 1번"
+
+B: "1"
+
+Claude:
+[hub에 페어 요청 코멘트]
+"wade에게 알림 갔어요. 응답 기다리는 동안 다른 작업 하시겠어요?"
+```
+
+### 4. 종료
+
+```
+A: "끝낼게"
+
+Claude:
+[현재 작업 finish]
+[session.json 삭제 → collab 모드 해제]
+"✅ 모드 해제 완료. 브랜치는 그대로 유지됩니다.
+이제 자유롭게 작업하세요."
+```
 
 ---
 
@@ -107,33 +136,39 @@ cd ~/myproject
 |------|------|------|
 | `bash` 4+ | ✅ | 스크립트 실행 |
 | `git` | ✅ | 브랜치/커밋 관리 |
-| `jq` | ✅ | settings.json / session.json 처리 |
+| `jq` | ✅ | session.json / settings.json 처리 |
 | `python3` | ✅ | session.json 파싱 |
-| [`gh` CLI](https://cli.github.com/) | (hub=github 시) | GitHub Issue 조작 (`gh auth login` 필요) |
+| [`gh` CLI](https://cli.github.com/) | (hub=github 시) | GitHub Issue 조작 |
 | Claude Code | ✅ | (또는 호환 AI 코딩 도구) |
 
-설치 상태 확인:
-```bash
-./doctor.sh
-```
+---
+
+## 🪐 Hub 종류
+
+| Hub | 의존성 | 동작 환경 | 추천 |
+|-----|--------|-----------|------|
+| **git** (default) | git만 | GitHub/GitLab/Bitbucket/사내 git | 가벼운 시작, 의존성 최소 |
+| **github** | git + gh CLI | GitHub | Issue로 외부 가시성 확보 |
 
 ---
 
 ## 📚 문서
 
-- [USAGE.md](docs/USAGE.md) — 명령어 상세 사용법
+- [USAGE.md](docs/USAGE.md) — 자연어 트리거 + 명령 사용법
 - [EXAMPLES.md](docs/EXAMPLES.md) — 시나리오별 예시
 - [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) — 문제 해결
-- [DESIGN_SPEC.md](skills/collab/references/DESIGN_SPEC.md) — 아키텍처 설계
-- [DISTRIBUTION_SPEC.md](skills/collab/references/DISTRIBUTION_SPEC.md) — 배포 방식
+- [DESIGN_SPEC.md](skills/collab/references/DESIGN_SPEC.md) — 아키텍처
+- [INTERNAL_OPS.md](skills/collab/references/INTERNAL_OPS.md) — 내부 op 명세
+- [NL_TRIGGERS.md](skills/collab/references/NL_TRIGGERS.md) — 자연어 매핑 표
+- [CONFLICT_DETECTION.md](skills/collab/references/CONFLICT_DETECTION.md) — 충돌 감지
 
 ---
 
 ## 🗺 로드맵
 
-- ✅ **v0.1.0** Phase 1 — GitHub Issue hub
-- ⬜ **v0.2.0** Phase 2 — Telegram hub
-- ⬜ **v0.3.0** Phase 3 — KakaoWork hub
+- ✅ **v0.1.0** Phase 1 — Git docs hub + GitHub Issue hub
+- ⬜ **v0.2.0** Phase 2 — 자동 work 등록 (Edit/Write hook)
+- ⬜ **v0.3.0** Phase 3 — Telegram hub
 - ⬜ **v0.4.0** Phase 4 — IntelliJ Code With Me 연동 가이드
 
 ---
@@ -143,8 +178,6 @@ cd ~/myproject
 ```bash
 ./uninstall.sh
 ```
-
-Hook 등록 해제 + 스킬 파일 제거. 백업이 있으면 복원 가능.
 
 ---
 
