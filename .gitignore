@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Editor temp
+*.swp
+*~
+
+# Logs
+*.log
+
+# Test artifacts
+tests/tmp/
+/tmp-target/
