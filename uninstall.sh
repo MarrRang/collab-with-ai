@@ -77,7 +77,8 @@ ITEMS_TO_REMOVE=()
 [ -e "$TARGET/skills/collab" ] && ITEMS_TO_REMOVE+=("$TARGET/skills/collab")
 [ -e "$TARGET/hooks/collab" ]  && ITEMS_TO_REMOVE+=("$TARGET/hooks/collab")
 
-if [ "${#ITEMS_TO_REMOVE[@]}" -eq 0 ] && ! grep -q "collab/detect_session.sh" "$TARGET/settings.json" 2>/dev/null; then
+if [ "${#ITEMS_TO_REMOVE[@]}" -eq 0 ] && \
+   ! grep -qE "collab/(detect_session|pretool_check)\.sh" "$TARGET/settings.json" 2>/dev/null; then
     info "제거할 항목이 없습니다."
     exit 0
 fi
@@ -86,8 +87,8 @@ echo "다음 항목을 제거합니다:"
 for item in "${ITEMS_TO_REMOVE[@]}"; do
     echo "  - $item"
 done
-if [ -f "$TARGET/settings.json" ] && grep -q "collab/detect_session.sh" "$TARGET/settings.json"; then
-    echo "  - $TARGET/settings.json 의 SessionStart hook 등록 해제"
+if [ -f "$TARGET/settings.json" ] && grep -qE "collab/(detect_session|pretool_check)\.sh" "$TARGET/settings.json"; then
+    echo "  - $TARGET/settings.json 의 SessionStart + PreToolUse hook 등록 해제"
 fi
 echo
 
@@ -96,7 +97,7 @@ if ! $ASSUME_YES; then
     [[ "$yn" =~ ^[Yy]$ ]] || { info "취소"; exit 0; }
 fi
 
-# settings.json에서 hook 제거
+# settings.json에서 hook 제거 (SessionStart + PreToolUse 둘 다)
 if [ -f "$TARGET/settings.json" ]; then
     cp "$TARGET/settings.json" "$TARGET/settings.json.before-uninstall"
     TMP=$(mktemp)
@@ -107,9 +108,16 @@ if [ -f "$TARGET/settings.json" ]; then
             ) |
             .hooks.SessionStart |= map(select(.hooks | length > 0))
         else . end
+        |
+        if .hooks.PreToolUse then
+            .hooks.PreToolUse |= map(
+                .hooks |= map(select(.command | contains("collab/pretool_check.sh") | not))
+            ) |
+            .hooks.PreToolUse |= map(select(.hooks | length > 0))
+        else . end
     ' "$TARGET/settings.json" > "$TMP"
     mv "$TMP" "$TARGET/settings.json"
-    ok "settings.json에서 hook 제거"
+    ok "settings.json에서 hook 제거 (SessionStart + PreToolUse)"
 fi
 
 # 파일/링크 제거

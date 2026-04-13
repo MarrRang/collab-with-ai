@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (Phase 2 — 자동 work 등록)
+- **PreToolUse hook** (`hooks/collab/pretool_check.sh`)
+  - Edit/Write/MultiEdit 호출 직전 자동 발동
+  - 활성 collab 세션이 있으면 영향 파일을 자동으로 conflict 체크
+  - 충돌 감지 시 stderr로 LLM에게 알림 (차단 X — 사용자 자율성 보장)
+  - debounce: `auto_registered_files`로 같은 파일 반복 알림 방지
+  - macOS의 /tmp ↔ /private/tmp 심링크 정규화 (python3 realpath)
+- `install.sh`: PreToolUse hook 자동 등록 (matcher: `Edit|Write|MultiEdit`)
+- `uninstall.sh`: PreToolUse hook 등록 해제
+- `doctor.sh`: PreToolUse hook 등록 여부 진단
+- session.json schema에 `auto_registered_files` 필드 추가
+
 ### Changed (대규모 패러다임 전환)
 - **외부 명령 6개 → 3개로 축소** (`/collab`, `/collab status`, `/collab end`)
 - **자연어 트리거 중심** — 사용자가 "X 작업 시작" 같은 자연어로 의도 표현하면 LLM이 매핑

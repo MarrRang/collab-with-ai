@@ -203,18 +203,21 @@ else
         echo '{}' > "$SETTINGS"
     fi
 
-    HOOK_PATH="$TARGET/hooks/collab/detect_session.sh"
-    HOOK_PATH_DISPLAY="${HOOK_PATH/#$HOME/~}"
+    SESSION_HOOK_PATH="$TARGET/hooks/collab/detect_session.sh"
+    SESSION_HOOK_DISPLAY="${SESSION_HOOK_PATH/#$HOME/~}"
+    PRETOOL_HOOK_PATH="$TARGET/hooks/collab/pretool_check.sh"
+    PRETOOL_HOOK_DISPLAY="${PRETOOL_HOOK_PATH/#$HOME/~}"
 
-    HAS_COLLAB=$(jq --arg p "collab/detect_session.sh" \
+    # SessionStart hook
+    HAS_SESSION=$(jq --arg p "collab/detect_session.sh" \
         '[.hooks.SessionStart[]?.hooks[]? | select(.command | contains($p))] | length' \
         "$SETTINGS" 2>/dev/null || echo 0)
 
-    if [ "$HAS_COLLAB" -gt 0 ]; then
-        info "SessionStart hook이 이미 등록되어 있음 (재등록 생략)"
+    if [ "$HAS_SESSION" -gt 0 ]; then
+        info "SessionStart hook 이미 등록됨 (재등록 생략)"
     else
         TMP=$(mktemp)
-        jq --arg cmd "$HOOK_PATH_DISPLAY" '
+        jq --arg cmd "$SESSION_HOOK_DISPLAY" '
             .hooks //= {} |
             .hooks.SessionStart //= [] |
             .hooks.SessionStart += [{
@@ -226,7 +229,32 @@ else
             }]
         ' "$SETTINGS" > "$TMP"
         mv "$TMP" "$SETTINGS"
-        ok "SessionStart hook 등록: $HOOK_PATH_DISPLAY"
+        ok "SessionStart hook 등록: $SESSION_HOOK_DISPLAY"
+    fi
+
+    # PreToolUse hook (자동 work 등록 + conflict 감지)
+    HAS_PRETOOL=$(jq --arg p "collab/pretool_check.sh" \
+        '[.hooks.PreToolUse[]?.hooks[]? | select(.command | contains($p))] | length' \
+        "$SETTINGS" 2>/dev/null || echo 0)
+
+    if [ "$HAS_PRETOOL" -gt 0 ]; then
+        info "PreToolUse hook 이미 등록됨 (재등록 생략)"
+    else
+        TMP=$(mktemp)
+        jq --arg cmd "$PRETOOL_HOOK_DISPLAY" '
+            .hooks //= {} |
+            .hooks.PreToolUse //= [] |
+            .hooks.PreToolUse += [{
+                "matcher": "Edit|Write|MultiEdit",
+                "hooks": [{
+                    "type": "command",
+                    "command": $cmd,
+                    "timeout": 5
+                }]
+            }]
+        ' "$SETTINGS" > "$TMP"
+        mv "$TMP" "$SETTINGS"
+        ok "PreToolUse hook 등록: $PRETOOL_HOOK_DISPLAY (matcher: Edit|Write|MultiEdit)"
     fi
 fi
 
@@ -239,7 +267,9 @@ if $DRY_RUN; then
 else
     [ -f "$TARGET/skills/collab/SKILL.md" ]            && ok "SKILL.md"            || die "SKILL.md 누락"
     [ -f "$TARGET/hooks/collab/detect_session.sh" ]    && ok "detect_session.sh"   || die "detect_session.sh 누락"
-    [ -x "$TARGET/hooks/collab/detect_session.sh" ]    && ok "hook 실행 권한 OK"   || die "hook 실행 권한 없음"
+    [ -x "$TARGET/hooks/collab/detect_session.sh" ]    && ok "session hook 실행권한"  || die "session hook 권한 없음"
+    [ -f "$TARGET/hooks/collab/pretool_check.sh" ]     && ok "pretool_check.sh"    || die "pretool_check.sh 누락"
+    [ -x "$TARGET/hooks/collab/pretool_check.sh" ]     && ok "pretool hook 실행권한"  || die "pretool hook 권한 없음"
 fi
 
 # ─── 완료 메시지 ─────────────────────────────────────────────

@@ -50,19 +50,30 @@ echo "${BOLD}[설치 상태]${NC}"
 [ -d "$TARGET/skills/collab/references" ]       && ok  "references/ 존재"           || warn "references/ 없음"
 [ -d "$TARGET/skills/collab/scripts" ]          && ok  "scripts/ 존재"              || warn "scripts/ 없음"
 [ -f "$TARGET/hooks/collab/detect_session.sh" ] && ok  "detect_session.sh 존재"     || bad "detect_session.sh 누락"
-[ -x "$TARGET/hooks/collab/detect_session.sh" ] && ok  "hook 실행 권한 OK"          || bad "hook 실행 권한 없음"
+[ -x "$TARGET/hooks/collab/detect_session.sh" ] && ok  "detect_session 실행권한"     || bad "detect_session 권한 없음"
+[ -f "$TARGET/hooks/collab/pretool_check.sh" ]  && ok  "pretool_check.sh 존재"      || bad "pretool_check.sh 누락"
+[ -x "$TARGET/hooks/collab/pretool_check.sh" ]  && ok  "pretool_check 실행권한"      || bad "pretool_check 권한 없음"
 
 # ─── Hook 등록 ───────────────────────────────────────────────
 echo
-echo "${BOLD}[SessionStart Hook 등록]${NC}"
+echo "${BOLD}[Hook 등록]${NC}"
 if [ -f "$TARGET/settings.json" ]; then
-    HAS_HOOK=$(jq -r '
-        [.hooks.SessionStart[]?.hooks[]? | select(.command | contains("collab"))] | length
+    HAS_SESSION=$(jq -r '
+        [.hooks.SessionStart[]?.hooks[]? | select(.command | contains("collab/detect_session"))] | length
     ' "$TARGET/settings.json" 2>/dev/null || echo 0)
-    if [ "$HAS_HOOK" -gt 0 ]; then
-        ok "Hook 등록됨 (${HAS_HOOK}개)"
+    HAS_PRETOOL=$(jq -r '
+        [.hooks.PreToolUse[]?.hooks[]? | select(.command | contains("collab/pretool_check"))] | length
+    ' "$TARGET/settings.json" 2>/dev/null || echo 0)
+
+    if [ "$HAS_SESSION" -gt 0 ]; then
+        ok "SessionStart hook 등록됨"
     else
-        bad "Hook 미등록 (./install.sh로 등록 가능)"
+        bad "SessionStart hook 미등록"
+    fi
+    if [ "$HAS_PRETOOL" -gt 0 ]; then
+        ok "PreToolUse hook 등록됨 (자동 conflict 감지)"
+    else
+        bad "PreToolUse hook 미등록 (./install.sh로 등록 가능)"
     fi
 else
     bad "settings.json이 없습니다."

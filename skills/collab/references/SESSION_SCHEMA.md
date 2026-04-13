@@ -75,7 +75,12 @@
   ],
 
   // start 시 자동 stash 정보 (안내용, end 시 자동 pop X)
-  "stash": { "ref": "stash@{0}" }
+  "stash": { "ref": "stash@{0}" },
+
+  // PreToolUse hook이 자동으로 conflict 체크한 파일 목록 (debounce용)
+  // 같은 파일 반복 Edit 시 매번 알리지 않기 위함.
+  // /collab work 또는 /collab finish 시 정리 가능.
+  "auto_registered_files": ["src/.../UserService.kt"]
 }
 ```
 
@@ -133,6 +138,12 @@ hub에서 sync로 가져온 다른 worker들의 상태. conflict 체크에 사�
 
 ### `stash`
 시작 시 자동 stash가 있으면 ref. **end 시 자동 pop 안 함** — 안내만.
+
+### `auto_registered_files`
+PreToolUse hook(`pretool_check.sh`)이 처리한 파일 목록.
+- 같은 파일 반복 Edit/Write 시 매번 conflict 알림 띄우지 않기 위한 debounce
+- LLM이 `work` op 호출 시 이 목록을 참고해서 "이미 등록된 파일들"로 work 정식 등록 가능
+- `finish` 시 비울 수 있음
 
 ## 불변 규칙
 
